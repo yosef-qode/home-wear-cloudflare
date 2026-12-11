@@ -26,6 +26,6 @@ INSERT INTO reviews (name,stars,text,shown) VALUES
   ('نورا',3,'الشكل حلو بس اللون أفتح من الصورة',0);
 
 INSERT INTO settings (k,v) VALUES
-  ('store','{"store_name":"Sarah New Fashion","store_name_ar":"سارة نيو فاشون","announcement_bar_text":"","announcement_bar_text_en":"","default_language":"ar","whatsapp_number":"201011491837","instapay_number":"","instagram_url":"","facebook_url":"","tiktok_url":"","flat_shipping_fee":50,"free_shipping_threshold":1000}'),
+  ('store','{"store_name":"Sarah New Fashion","store_name_ar":"سارة نيو فاشون","announcement_bar_text":"الشحن مجاني للطلبات فوق ١٠٠٠ ج.م","announcement_bar_text_en":"Free shipping on orders over EGP 1000","default_language":"ar","announcement_on":1,"free_shipping_line_on":1,"whatsapp_number":"201011491837","instapay_number":"","instagram_url":"","facebook_url":"","tiktok_url":"","flat_shipping_fee":50,"free_shipping_threshold":1000}'),
   ('countdown','{"on":true,"end":"","ar":"","en":""}')
 ON CONFLICT(k) DO UPDATE SET v = excluded.v;

@@ -3,6 +3,7 @@
 // reads need viewer and writes need manager (the level rule from the Node version).
 
 import { HttpError, json, readJson, clientIp } from '../lib/http.js';
+import { TEXT_KEYS, TEXT_DEFAULTS } from '../lib/texts.js';
 import { all, one, run } from '../lib/db.js';
 import { hashPassword, verifyPassword } from '../lib/crypto.js';
 import {
@@ -12,6 +13,8 @@ import {
   EMAIL_RE,
   TEXT_LIMITS,
   getStore,
+  getTexts,
+  cleanTexts,
   cleanUrl,
   str,
   int,
@@ -344,6 +347,7 @@ route('PUT', '/api/admin/settings', 'byMethod', async (ctx) => {
   const out = { ...(await getStore(ctx.env)) };
   for (const [k, max] of Object.entries(TEXT_LIMITS)) if (k in b) out[k] = str(b[k], max);
   for (const k of ['instagram_url', 'facebook_url', 'tiktok_url']) if (k in b) out[k] = cleanUrl(b[k]);
+  for (const k of ['announcement_on', 'free_shipping_line_on']) if (k in b) out[k] = b[k] ? 1 : 0;
   if ('whatsapp_number' in b) out.whatsapp_number = out.whatsapp_number.replace(/\D/g, ''); // international, digits only
   if ('default_language' in b) {
     if (!LANGS.includes(b.default_language)) throw new HttpError(400, 'default_language_invalid');
@@ -374,6 +378,23 @@ route('PUT', '/api/admin/settings/countdown', 'byMethod', async (ctx) => {
     JSON.stringify(v)
   );
   return json(v);
+});
+
+// ---------- site texts ----------
+// Every storefront string, both languages, with the defaults the Worker ships.
+route('GET', '/api/admin/texts', 'byMethod', async (ctx) =>
+  json({ keys: TEXT_KEYS, defaults: TEXT_DEFAULTS, texts: await getTexts(ctx.env) })
+);
+
+route('PUT', '/api/admin/texts', 'byMethod', async (ctx) => {
+  const b = await body(ctx);
+  const clean = cleanTexts(b);
+  await run(
+    ctx.env,
+    "INSERT INTO settings (k,v) VALUES ('texts',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v",
+    JSON.stringify(clean)
+  );
+  return json({ ok: true, texts: await getTexts(ctx.env) });
 });
 
 // ---------- image uploads to R2 ----------

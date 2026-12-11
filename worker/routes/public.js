@@ -7,6 +7,7 @@ import {
   PAYMENT_METHODS,
   SETTING_DEFAULTS,
   getStore,
+  getTexts,
   shippingFor,
   str,
   int,
@@ -51,6 +52,7 @@ async function settings(ctx) {
   const store = await getStore(ctx.env);
   return json({
     languages: LANGS,
+    texts: await getTexts(ctx.env),
     dir: { ar: 'rtl', en: 'ltr' },
     payment_methods: PAYMENT_METHODS,
     store,

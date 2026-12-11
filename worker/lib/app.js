@@ -3,6 +3,7 @@
 import { HttpError } from './http.js';
 import { one } from './db.js';
 import { signToken, verifyToken } from './crypto.js';
+import { TEXT_DEFAULTS, TEXT_KEYS } from './texts.js';
 
 export const LANGS = ['ar', 'en']; // Arabic (RTL) is the base and default; English is second
 export const PAYMENT_METHODS = ['cod', 'instapay']; // cash on delivery, InstaPay. No card gateway.
@@ -24,6 +25,8 @@ export const SETTING_DEFAULTS = {
   tiktok_url: '',
   flat_shipping_fee: 50,
   free_shipping_threshold: 1000,
+  announcement_on: 1,
+  free_shipping_line_on: 1,
 };
 
 export const TEXT_LIMITS = {
@@ -63,6 +66,37 @@ export const cleanUrl = (v) => {
 export async function getStore(env) {
   const row = await one(env, "SELECT v FROM settings WHERE k='store'");
   return { ...SETTING_DEFAULTS, ...(row ? parseJson(row.v) : {}) };
+}
+
+// Every storefront string the admin panel can edit: defaults from worker/lib/texts.js,
+// with the stored overrides in the settings row k='texts' applied on top.
+export async function getTexts(env) {
+  const row = await one(env, "SELECT v FROM settings WHERE k='texts'");
+  const ov = row ? parseJson(row.v) : {};
+  const out = { ar: {}, en: {} };
+  for (const l of ['ar', 'en']) {
+    for (const k of TEXT_KEYS) {
+      const o = ov[l] && typeof ov[l][k] === 'string' ? ov[l][k].trim() : '';
+      out[l][k] = o || TEXT_DEFAULTS[l][k];
+    }
+  }
+  return out;
+}
+
+// Keeps only known keys and reasonable lengths, and drops empty values (which fall back
+// to the default). The API also reports which keys still differ from the default.
+export function cleanTexts(input) {
+  const out = { ar: {}, en: {} };
+  for (const l of ['ar', 'en']) {
+    const src = input && input[l];
+    if (!src || typeof src !== 'object') continue;
+    for (const k of TEXT_KEYS) {
+      if (!(k in src)) continue;
+      const v = str(src[k], 300);
+      if (v) out[l][k] = v;
+    }
+  }
+  return out;
 }
 
 export const shippingFor = (cfg, subtotal) =>

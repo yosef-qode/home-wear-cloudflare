@@ -20,6 +20,11 @@ button{background:#b8452d;color:#fff;border:0;border-radius:10px;padding:11px 22
 nav.nav{margin:0 0 14px;display:flex;flex-wrap:wrap;gap:14px;align-items:center}nav.nav a{margin:0}
 #msg{margin:10px 0;min-height:22px}
 .err{color:#b3261e}.ok{color:#1b7a3e}
+.chk{display:flex;align-items:center;gap:8px;margin:10px 0 4px;font-size:14px}
+.chk input{width:auto}
+.txrow{border-top:1px solid #f0e6df;padding:10px 0 4px}
+.txrow code{font-size:12px;color:#8a7a70;display:block;margin:0 0 4px}
+.txrow label{font-size:12px;margin:6px 0 2px}
 :focus-visible{outline:2px solid #b8452d;outline-offset:2px}
 </style>
 </head>
@@ -33,7 +38,14 @@ nav.nav{margin:0 0 14px;display:flex;flex-wrap:wrap;gap:14px;align-items:center}
     <label for="s_en" data-i="set.storeNameEn">اسم المتجر (English)</label><input id="s_en" name="store_name" dir="ltr">
     <label for="a_ar" data-i="set.annAr">نص شريط الإعلان (عربي)</label><input id="a_ar" name="announcement_bar_text" dir="auto">
     <label for="a_en" data-i="set.annEn">نص شريط الإعلان (English)</label><input id="a_en" name="announcement_bar_text_en" dir="ltr">
+    <label class="chk"><input id="annOn" type="checkbox" name="announcement_on"> <span data-i="set.annOn">إظهار شريط الإعلان</span></label>
     <label for="dl" data-i="set.defaultLang">اللغة الافتراضية</label><select id="dl" name="default_language"><option value="ar" data-i="opt.ar">العربية</option><option value="en" data-i="opt.en">English</option></select>
+  </fieldset>
+  <fieldset><legend data-i="set.offer">العرض والعداد</legend>
+    <label class="chk"><input id="cdOn" type="checkbox"> <span data-i="set.cdOn">تشغيل العداد</span></label>
+    <label for="cdEnd" data-i="set.cdEnd">ينتهي في (تاريخ ووقت)</label><input id="cdEnd" type="datetime-local" dir="ltr">
+    <label for="cdAr" data-i="set.cdAr">نص العداد (عربي)</label><input id="cdAr" dir="auto">
+    <label for="cdEn" data-i="set.cdEn">نص العداد (English)</label><input id="cdEn" dir="ltr">
   </fieldset>
   <fieldset><legend data-i="set.contact">التواصل والدفع</legend>
     <label for="wa" data-i="set.whatsapp">رقم واتساب</label><input id="wa" name="whatsapp_number" dir="ltr" inputmode="numeric"><small data-i="set.whatsappHint">بصيغة دولية بدون +، مثال 201011491837</small>
@@ -47,6 +59,12 @@ nav.nav{margin:0 0 14px;display:flex;flex-wrap:wrap;gap:14px;align-items:center}
   <fieldset><legend data-i="set.shipping">الشحن</legend>
     <label for="ff" data-i="set.flatFee">سعر الشحن الثابت (ج.م)</label><input id="ff" name="flat_shipping_fee" type="number" min="0" step="1" dir="ltr">
     <label for="ft" data-i="set.freeFrom">الشحن مجاني عند طلب بقيمة (ج.م) أو أكثر</label><input id="ft" name="free_shipping_threshold" type="number" min="0" step="1" dir="ltr">
+    <label class="chk"><input id="freeLine" type="checkbox" name="free_shipping_line_on"> <span data-i="set.freeLine">إظهار سطر الشحن المجاني في السلة</span></label>
+  </fieldset>
+  <fieldset><legend data-i="set.texts">نصوص الموقع</legend>
+    <label for="txSearch" data-i="set.textsSearch">بحث في النصوص</label><input id="txSearch" dir="auto" autocomplete="off">
+    <small data-i="set.textsHint">أي خانة تسيبها فاضية ترجع للنص الافتراضي.</small>
+    <div id="txBox"></div>
   </fieldset>
   <button data-i="common.save">حفظ</button>
 </form>
@@ -57,22 +75,53 @@ nav.nav{margin:0 0 14px;display:flex;flex-wrap:wrap;gap:14px;align-items:center}
 const API=location.origin+"/api/admin";let tok=localStorage.getItem("tok"),me=null;
 const $=id=>document.getElementById(id),msg=(t,c)=>{$("msg").textContent=t;$("msg").className=c||""};
 const toLogin=()=>{localStorage.removeItem("tok");localStorage.removeItem("role");location.replace("/login.html")};
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 if(!tok)toLogin();
 async function call(path,opt={}){const r=await fetch(API+path,{...opt,headers:{"Content-Type":"application/json",Authorization:"Bearer "+tok}});
   if(r.status===401){toLogin();throw new Error(adminT("err.session"))}
   const j=await r.json();if(r.status===403)throw new Error(adminT("err.forbidden"));if(!r.ok)throw new Error(j.error||adminT("err.generic"));return j}
-const fill=s=>{for(const [k,v] of Object.entries(s)){const el=$("f").elements[k];if(el)el.value=v}};
+const fill=s=>{for(const [k,v] of Object.entries(s)){const el=$("f").elements[k];if(!el)continue;if(el.type==="checkbox")el.checked=!!v;else el.value=v}};
 const setWho=()=>{if(me)$("who").textContent=me.email+" ("+adminT("role."+me.role)+")"};
 window.adminLangChange=()=>{setWho();if(me&&me.role==="viewer")msg(adminT("msg.readonly"))};
 $("logout").onclick=e=>{e.preventDefault();toLogin()};
+
+// نصوص الموقع: خانة عربي وخانة English لكل مفتاح
+let TXKEYS=[];
+function renderTexts(keys,vals,filter){
+  const q=String(filter||"").trim().toLowerCase();
+  const shown=keys.filter(k=>!q||k.toLowerCase().includes(q)||String(vals.ar[k]||"").includes(q)||String(vals.en[k]||"").toLowerCase().includes(q));
+  $("txBox").innerHTML=shown.length?shown.map(k=>`<div class="txrow" data-k="${esc(k)}"><code>${esc(k)}</code>
+    <label>عربي</label><input data-tx="ar" data-k="${esc(k)}" dir="auto" value="${esc(vals.ar[k]||"")}">
+    <label>English</label><input data-tx="en" data-k="${esc(k)}" dir="ltr" value="${esc(vals.en[k]||"")}"></div>`).join("")
+    :`<p><small>${esc(adminT("set.textsEmpty"))}</small></p>`;
+  if(me&&me.role==="viewer")$("txBox").querySelectorAll("input").forEach(el=>el.disabled=true);
+}
+$("txSearch").oninput=e=>renderTexts(TXKEYS.last.keys,TXKEYS.last.vals,e.target.value);
+TXKEYS.last={keys:[],vals:{ar:{},en:{}}};
+
 (async()=>{try{me=await call("/me");setWho();
   if(me.role==="viewer"){for(const el of $("f").elements)el.disabled=true;msg(adminT("msg.readonly"))}
-  fill(await call("/settings"))}catch(x){msg(x.message,"err")}})();
-$("f").onsubmit=async e=>{e.preventDefault();const b={};
-  for(const el of $("f").elements)if(el.name)b[el.name]=el.type==="number"?Number(el.value):el.value;
-  try{fill(await call("/settings",{method:"PUT",body:JSON.stringify(b)}));msg(adminT("msg.saved"),"ok")}
-  catch(x){msg(x.message,"err")}};
+  fill(await call("/settings"));
+  const pub=await (await fetch("/api/settings",{cache:"no-store"})).json();
+  const cd=pub.countdown||{};$("cdOn").checked=!!cd.on;$("cdEnd").value=(cd.end||"").slice(0,16);$("cdAr").value=cd.ar||"";$("cdEn").value=cd.en||"";
+  const tx=await call("/texts");TXKEYS.last={keys:tx.keys,vals:tx.texts};renderTexts(tx.keys,tx.texts,"");
+}catch(x){msg(x.message,"err")}})();
+
+$("f").onsubmit=async e=>{e.preventDefault();
+  const b={};
+  for(const el of $("f").elements)if(el.name){
+    if(el.type==="checkbox")b[el.name]=el.checked?1:0;
+    else b[el.name]=el.type==="number"?Number(el.value):el.value;
+  }
+  const texts={ar:{},en:{}};
+  $("txBox").querySelectorAll("input[data-tx]").forEach(el=>{texts[el.dataset.tx][el.dataset.k]=el.value});
+  try{
+    fill(await call("/settings",{method:"PUT",body:JSON.stringify(b)}));
+    await call("/settings/countdown",{method:"PUT",body:JSON.stringify({on:$("cdOn").checked,end:$("cdEnd").value,ar:$("cdAr").value,en:$("cdEn").value})});
+    const r=await call("/texts",{method:"PUT",body:JSON.stringify(texts)});
+    TXKEYS.last={keys:Object.keys(r.texts.ar),vals:r.texts};
+    msg(adminT("msg.saved"),"ok");
+  }catch(x){msg(x.message,"err")}};
 </script>
 </body>
 </html>
-
