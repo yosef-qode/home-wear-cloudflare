@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>حسابات الأدمن | Sarah New Fashion</title>
+<style>
+body{font-family:system-ui,Tahoma,sans-serif;background:#faf6f3;margin:0;color:#2b2320}
+main{max-width:720px;margin:0 auto;padding:20px}
+h1{font-size:22px}
+fieldset{border:1px solid #e6d9d0;border-radius:12px;background:#fff;margin:0 0 16px;padding:14px 16px}
+legend{font-weight:700;padding:0 6px}
+label{display:block;margin:10px 0 4px;font-size:14px}
+input,select{width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid #d9c9bd;border-radius:8px;font:inherit}
+input[dir=ltr]{text-align:left}
+button{background:#b8452d;color:#fff;border:0;border-radius:10px;padding:9px 18px;font:inherit;cursor:pointer}
+button.s{background:#75625a;padding:6px 12px;font-size:13px}
+#langBtn{background:#fff;color:#8a4a37;border:1px solid #e6d9d0;border-radius:999px;padding:6px 14px;font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:8px 6px;border-bottom:1px solid #eee;text-align:right}
+html[dir=ltr] td,html[dir=ltr] th{text-align:left}
+#msg{margin:10px 0;min-height:22px}.err{color:#b3261e}.ok{color:#1b7a3e}
+nav.nav{display:flex;flex-wrap:wrap;gap:14px;align-items:center}nav.nav a{margin:0}
+small{color:#7a6a60}
+:focus-visible{outline:2px solid #b8452d;outline-offset:2px}
+</style>
+</head>
+<body data-title="acc.title">
+<main>
+<h1 data-i="acc.h">الحساب والأدمن</h1>
+<nav class="nav"><a href="/admin-settings.html" data-i="nav.settings">إعدادات المتجر</a> <a href="/admin-accounts.html" data-i="nav.accounts">الحساب</a> <a href="#" id="logout" data-i="common.logout">خروج</a> <button id="langBtn" type="button" onclick="adminSetLang()">EN</button></nav>
+<div id="app">
+  <fieldset><legend><span data-i="acc.mine">حسابي</span> <span id="who"></span></legend>
+    <label for="cur" data-i="acc.curPw">كلمة المرور الحالية (مطلوبة لأي تغيير)</label><input id="cur" type="password" dir="ltr" autocomplete="current-password">
+    <label for="myemail" data-i="common.email">الإيميل</label><input id="myemail" type="email" dir="ltr">
+    <p><button type="button" id="saveEmail" data-i="acc.saveEmail">حفظ الإيميل</button></p>
+    <label for="newpw" data-i="acc.newPw">كلمة مرور جديدة (10 حروف على الأقل)</label><input id="newpw" type="password" dir="ltr" autocomplete="new-password">
+    <p><button type="button" id="savePw" data-i="acc.changePw">تغيير كلمة المرور</button></p>
+  </fieldset>
+  <div id="owner" hidden>
+    <fieldset><legend data-i="acc.addAdmin">إضافة أدمن</legend>
+      <label for="an" data-i="common.name">الاسم</label><input id="an">
+      <label for="ae" data-i="common.email">الإيميل</label><input id="ae" type="email" dir="ltr">
+      <label for="ap" data-i="acc.adminPw">كلمة المرور (10 حروف على الأقل)</label><input id="ap" type="password" dir="ltr" autocomplete="new-password">
+      <label for="ar" data-i="common.level">الدرجة</label><select id="ar"><option value="viewer" data-i="acc.lvlViewer">viewer: عرض فقط</option><option value="manager" data-i="acc.lvlManager">manager: إدارة المتجر</option><option value="owner" data-i="acc.lvlOwner">owner: كل الصلاحيات</option></select>
+      <p><button type="button" id="add" data-i="common.add">إضافة</button></p>
+    </fieldset>
+    <fieldset><legend data-i="acc.admins">الأدمن</legend>
+      <table><thead><tr><th data-i="common.email">الإيميل</th><th data-i="common.name">الاسم</th><th data-i="common.level">الدرجة</th><th data-i="common.status">الحالة</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+      <small data-i="acc.note">تعطيل الحساب أو تغيير درجته يخرجه من أي جلسة مفتوحة فوراً.</small>
+    </fieldset>
+  </div>
+</div>
+<div id="msg"></div>
+</main>
+<script src="/admin-i18n.js"></script>
+<script>
+const API=location.origin+"/api/admin";let tok=localStorage.getItem("tok"),me=null;
+const $=id=>document.getElementById(id),msg=(t,c)=>{$("msg").textContent=t;$("msg").className=c||""};
+const errText=e=>{const k="err."+e,c=adminT(k);return c===k?(e||adminT("err.generic")):c};
+async function call(path,opt={}){const r=await fetch(API+path,{...opt,headers:{"Content-Type":"application/json",Authorization:"Bearer "+tok}});
+  if(r.status===401&&!path.startsWith("/me")){toLogin();throw new Error(adminT("err.session"))}
+  if(r.status===401)throw new Error(adminT("err.bad_credentials"));
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(errText(j.error));return j}
+const send=(m,p,b)=>call(p,{method:m,body:JSON.stringify(b)});
+const toLogin=()=>{localStorage.removeItem("tok");localStorage.removeItem("role");location.replace("/login.html")};
+if(!tok)toLogin();
+$("logout").onclick=e=>{e.preventDefault();toLogin()};
+window.adminLangChange=()=>{if(me){$("who").textContent="("+adminT("role."+me.role)+")";if(me.role==="owner")list()}};
+async function show(){
+  try{me=await call("/me")}catch{toLogin();return}
+  $("who").textContent="("+adminT("role."+me.role)+")";$("myemail").value=me.email;$("owner").hidden=me.role!=="owner";
+  if(me.role==="owner")await list()}
+async function list(){const a=await call("/admins");$("rows").innerHTML="";
+  for(const x of a){const tr=document.createElement("tr");
+    const cell=t=>{const td=document.createElement("td");td.textContent=t;tr.appendChild(td);return td};
+    cell(x.email);cell(x.name);
+    const sel=document.createElement("select");[["viewer","acc.lvlViewer"],["manager","acc.lvlManager"],["owner","acc.lvlOwner"]].forEach(([r,k])=>{const o=new Option(adminT(k),r);o.selected=r===x.role;sel.add(o)});
+    sel.onchange=()=>act(x.id,{role:sel.value});cell("").appendChild(sel);
+    cell(x.active?adminT("common.active"):adminT("common.inactive"));
+    const b=document.createElement("button");b.className="s";b.textContent=x.active?adminT("common.disable"):adminT("common.enable");b.onclick=()=>act(x.id,{active:!x.active});cell("").appendChild(b);
+    $("rows").appendChild(tr)}}
+async function act(id,body){try{await send("PATCH","/admins/"+id,body);msg(adminT("common.done"),"ok")}catch(e){msg(e.message,"err")}await list()}
+$("saveEmail").onclick=async()=>{try{await send("PATCH","/me",{current_password:$("cur").value,email:$("myemail").value});msg(adminT("msg.emailSaved"),"ok");show()}catch(e){msg(e.message,"err")}};
+$("savePw").onclick=async()=>{try{const j=await send("POST","/me/password",{current_password:$("cur").value,new_password:$("newpw").value});tok=j.token;localStorage.setItem("tok",tok);$("newpw").value="";msg(adminT("msg.pwSaved"),"ok")}catch(e){msg(e.message,"err")}};
+$("add").onclick=async()=>{try{await send("POST","/admins",{name:$("an").value,email:$("ae").value,password:$("ap").value,role:$("ar").value});$("an").value=$("ae").value=$("ap").value="";msg(adminT("msg.added"),"ok");list()}catch(e){msg(e.message,"err")}};
+show();
+</script>
+</body>
+</html>
+

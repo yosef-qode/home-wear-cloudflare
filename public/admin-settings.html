@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>إعدادات المتجر | Sarah New Fashion</title>
+<style>
+body{font-family:system-ui,Tahoma,sans-serif;background:#faf6f3;margin:0;color:#2b2320}
+main{max-width:640px;margin:0 auto;padding:20px}
+h1{font-size:22px}
+fieldset{border:1px solid #e6d9d0;border-radius:12px;background:#fff;margin:0 0 16px;padding:14px 16px}
+legend{font-weight:700;padding:0 6px}
+label{display:block;margin:10px 0 4px;font-size:14px}
+input,textarea,select{width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid #d9c9bd;border-radius:8px;font:inherit}
+input[dir=ltr]{text-align:left}
+small{color:#7a6a60}
+button{background:#b8452d;color:#fff;border:0;border-radius:10px;padding:11px 22px;font:inherit;cursor:pointer}
+#langBtn{background:#fff;color:#8a4a37;border:1px solid #e6d9d0;border-radius:999px;padding:6px 14px;font-size:13px}
+nav.nav{margin:0 0 14px;display:flex;flex-wrap:wrap;gap:14px;align-items:center}nav.nav a{margin:0}
+#msg{margin:10px 0;min-height:22px}
+.err{color:#b3261e}.ok{color:#1b7a3e}
+:focus-visible{outline:2px solid #b8452d;outline-offset:2px}
+</style>
+</head>
+<body data-title="set.title">
+<main>
+<h1 data-i="set.h">إعدادات المتجر</h1>
+<nav class="nav"><a href="/admin-settings.html" data-i="nav.settings">إعدادات المتجر</a> <a href="/admin-accounts.html" id="accLink" data-i="nav.accounts">الحساب</a> <a href="#" id="logout" data-i="common.logout">خروج</a> <button id="langBtn" type="button" onclick="adminSetLang()">EN</button> <small id="who"></small></nav>
+<form id="f">
+  <fieldset><legend data-i="set.store">المتجر</legend>
+    <label for="s_ar" data-i="set.storeNameAr">اسم المتجر (عربي)</label><input id="s_ar" name="store_name_ar" dir="auto">
+    <label for="s_en" data-i="set.storeNameEn">اسم المتجر (English)</label><input id="s_en" name="store_name" dir="ltr">
+    <label for="a_ar" data-i="set.annAr">نص شريط الإعلان (عربي)</label><input id="a_ar" name="announcement_bar_text" dir="auto">
+    <label for="a_en" data-i="set.annEn">نص شريط الإعلان (English)</label><input id="a_en" name="announcement_bar_text_en" dir="ltr">
+    <label for="dl" data-i="set.defaultLang">اللغة الافتراضية</label><select id="dl" name="default_language"><option value="ar" data-i="opt.ar">العربية</option><option value="en" data-i="opt.en">English</option></select>
+  </fieldset>
+  <fieldset><legend data-i="set.contact">التواصل والدفع</legend>
+    <label for="wa" data-i="set.whatsapp">رقم واتساب</label><input id="wa" name="whatsapp_number" dir="ltr" inputmode="numeric"><small data-i="set.whatsappHint">بصيغة دولية بدون +، مثال 201011491837</small>
+    <label for="ip" data-i="set.instapay">رقم إنستاباي</label><input id="ip" name="instapay_number" dir="ltr">
+  </fieldset>
+  <fieldset><legend data-i="set.social">السوشيال ميديا</legend>
+    <label for="ig" data-i="set.instagram">رابط إنستجرام</label><input id="ig" name="instagram_url" dir="ltr" placeholder="https://">
+    <label for="fb" data-i="set.facebook">رابط فيسبوك</label><input id="fb" name="facebook_url" dir="ltr" placeholder="https://">
+    <label for="tt" data-i="set.tiktok">رابط تيك توك</label><input id="tt" name="tiktok_url" dir="ltr" placeholder="https://">
+  </fieldset>
+  <fieldset><legend data-i="set.shipping">الشحن</legend>
+    <label for="ff" data-i="set.flatFee">سعر الشحن الثابت (ج.م)</label><input id="ff" name="flat_shipping_fee" type="number" min="0" step="1" dir="ltr">
+    <label for="ft" data-i="set.freeFrom">الشحن مجاني عند طلب بقيمة (ج.م) أو أكثر</label><input id="ft" name="free_shipping_threshold" type="number" min="0" step="1" dir="ltr">
+  </fieldset>
+  <button data-i="common.save">حفظ</button>
+</form>
+<div id="msg"></div>
+</main>
+<script src="/admin-i18n.js"></script>
+<script>
+const API=location.origin+"/api/admin";let tok=localStorage.getItem("tok"),me=null;
+const $=id=>document.getElementById(id),msg=(t,c)=>{$("msg").textContent=t;$("msg").className=c||""};
+const toLogin=()=>{localStorage.removeItem("tok");localStorage.removeItem("role");location.replace("/login.html")};
+if(!tok)toLogin();
+async function call(path,opt={}){const r=await fetch(API+path,{...opt,headers:{"Content-Type":"application/json",Authorization:"Bearer "+tok}});
+  if(r.status===401){toLogin();throw new Error(adminT("err.session"))}
+  const j=await r.json();if(r.status===403)throw new Error(adminT("err.forbidden"));if(!r.ok)throw new Error(j.error||adminT("err.generic"));return j}
+const fill=s=>{for(const [k,v] of Object.entries(s)){const el=$("f").elements[k];if(el)el.value=v}};
+const setWho=()=>{if(me)$("who").textContent=me.email+" ("+adminT("role."+me.role)+")"};
+window.adminLangChange=()=>{setWho();if(me&&me.role==="viewer")msg(adminT("msg.readonly"))};
+$("logout").onclick=e=>{e.preventDefault();toLogin()};
+(async()=>{try{me=await call("/me");setWho();
+  if(me.role==="viewer"){for(const el of $("f").elements)el.disabled=true;msg(adminT("msg.readonly"))}
+  fill(await call("/settings"))}catch(x){msg(x.message,"err")}})();
+$("f").onsubmit=async e=>{e.preventDefault();const b={};
+  for(const el of $("f").elements)if(el.name)b[el.name]=el.type==="number"?Number(el.value):el.value;
+  try{fill(await call("/settings",{method:"PUT",body:JSON.stringify(b)}));msg(adminT("msg.saved"),"ok")}
+  catch(x){msg(x.message,"err")}};
+</script>
+</body>
+</html>
+

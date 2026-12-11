@@ -1,0 +1,14 @@
+/login.html
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store
+
+/admin-settings.html
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store
+
+/admin-accounts.html
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store
+
+/admin-i18n.js
+  Cache-Control: no-store

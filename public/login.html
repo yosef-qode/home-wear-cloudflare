@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>تسجيل الدخول | Sarah New Fashion</title>
+<style>
+body{font-family:system-ui,Tahoma,sans-serif;background:#faf6f3;margin:0;color:#2b2320;display:flex;min-height:100vh;align-items:center;justify-content:center}
+form{background:#fff;border:1px solid #e6d9d0;border-radius:14px;padding:22px 24px;width:min(360px,92vw)}
+h1{font-size:20px;margin:0 0 14px}
+label{display:block;margin:10px 0 4px;font-size:14px}
+input{width:100%;box-sizing:border-box;padding:10px;border:1px solid #d9c9bd;border-radius:8px;font:inherit;text-align:left}
+button{margin-top:16px;width:100%;background:#b8452d;color:#fff;border:0;border-radius:10px;padding:11px;font:inherit;cursor:pointer}
+#msg{min-height:22px;margin-top:10px;color:#b3261e;font-size:14px}
+#langBtn{position:fixed;top:14px;inset-inline-end:14px;width:auto;margin:0;background:#fff;color:#8a4a37;border:1px solid #e6d9d0;border-radius:999px;padding:6px 14px;font-size:13px}
+:focus-visible{outline:2px solid #b8452d;outline-offset:2px}
+</style>
+</head>
+<body data-title="login.title">
+<button id="langBtn" type="button" onclick="adminSetLang()">EN</button>
+<form id="f">
+  <h1 data-i="login.h">تسجيل الدخول</h1>
+  <label for="u" data-i="login.email">الإيميل</label><input id="u" type="email" dir="ltr" autocomplete="username" required autofocus>
+  <label for="p" data-i="login.password">كلمة المرور</label><input id="p" type="password" dir="ltr" autocomplete="current-password" required>
+  <button data-i="login.submit">دخول</button>
+  <div id="msg" role="alert"></div>
+</form>
+<script src="/admin-i18n.js"></script>
+<script>
+// One login page for everyone. The account's role decides where it lands.
+const LANDING={owner:"/admin-settings.html",manager:"/admin-settings.html",viewer:"/admin-settings.html"};
+const API=location.origin+"/api/admin";
+const go=role=>location.replace(LANDING[role]||"/");
+(async()=>{const t=localStorage.getItem("tok");if(!t)return;
+  try{const r=await fetch(API+"/me",{headers:{Authorization:"Bearer "+t}});if(r.ok)go((await r.json()).role);else localStorage.removeItem("tok")}catch{}})();
+document.getElementById("f").onsubmit=async e=>{e.preventDefault();document.getElementById("msg").textContent="";
+  try{const r=await fetch(API+"/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:document.getElementById("u").value,password:document.getElementById("p").value})});
+    const j=await r.json();
+    if(r.status===429){document.getElementById("msg").textContent=adminT("login.toomany");return}
+    if(!r.ok){document.getElementById("msg").textContent=adminT("login.bad");return}
+    localStorage.setItem("tok",j.token);localStorage.setItem("role",j.admin.role);go(j.admin.role)}
+  catch{document.getElementById("msg").textContent=adminT("login.net")}};
+</script>
+</body>
+</html>
+

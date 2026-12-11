@@ -1,0 +1,44 @@
+# Sarah New Fashion store API: Cloudflare Workers + D1 + R2.
+# Deploy steps are in README.md. Fill in the three REPLACE_WITH values before the first deploy.
+
+name = "sarah-store"
+main = "worker/index.js"
+compatibility_date = "2026-12-01"
+
+# Admin pages (public/) are served as static assets by the same Worker, at the same
+# origin as the API, so the pages keep using location.origin + "/api/admin".
+[assets]
+directory = "./public"
+binding = "ASSETS"
+# Serve /login.html and /admin-*.html as they are; do not rewrite them to /login etc.
+html_handling = "none"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "sarah-store"
+# Replace with the id printed by: npx wrangler d1 create sarah-store
+# The all-zero id works for local dev (--local) only.
+database_id = "00000000-0000-0000-0000-000000000000"
+
+[[r2_buckets]]
+binding = "UPLOADS"
+bucket_name = "sarah-store-uploads"
+
+# Daily database dump to R2 at 02:00 UTC (see worker/lib/backup.js).
+[triggers]
+crons = ["0 2 * * *"]
+
+[vars]
+# Comma separated origins allowed to call the API from a browser.
+# Empty means: no CORS headers, same-origin only (the admin pages still work).
+CORS_ORIGINS = ""
+# Admin session length in days (the Node version used ADMIN_SESSION_TTL=30d).
+ADMIN_SESSION_TTL_DAYS = "30"
+# Public origin of this Worker, used to build absolute image URLs for uploads.
+# Leave empty to return root-relative /uploads/... URLs.
+PUBLIC_BASE_URL = ""
+# How many daily dumps to keep in R2.
+DUMP_KEEP = "14"
+
+# Secrets (never in this file):
+#   wrangler secret put JWT_SECRET
